@@ -400,6 +400,9 @@ input.num::placeholder{color:var(--mut2)}
 .sug{padding:6px 0;font-weight:600}
 .deb .kpis{margin-top:14px;position:relative}
 .cardw.dragging{opacity:.25}
+.guni{margin-top:6px;align-items:center}.guni .chip{min-width:44px}
+.unib{color:var(--acc);font-size:10px;letter-spacing:.06em;font-weight:800}
+.chip.sm.uni:not(.on){background:transparent;border:1px dashed var(--line);color:var(--mut)}
 .life{padding:6px 14px}.life-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}.life-row:last-of-type{border-bottom:0}
 .life-ic{font-size:24px;width:30px;text-align:center;flex:none}.life-t b{font-size:17px}.life-t span{color:var(--mut);font-size:13px}
 .lbar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.lbar i{display:block;height:100%;background:#4FB3FF;border-radius:3px;transition:width .3s}
@@ -730,7 +733,7 @@ function lastPerf(exId,excludeId){
 }
 function sessStats(s){
   let sets=0,vol=0;
-  flat(s.items).forEach(it=>{if(isH(it))return;const t=exById(it.exId).type;it.sets.forEach(x=>{if(!x.done)return;sets++;if(t==='s'&&!x.warm)vol+=(+x.w||0)*(+x.r||0)})});
+  flat(s.items).forEach(it=>{if(isH(it))return;const t=exById(it.exId).type,k=it.uni?2:1;it.sets.forEach(x=>{if(!x.done)return;sets++;if(t==='s'&&!x.warm)vol+=(+x.w||0)*(+x.r||0)*k})});
   return {sets,vol,exos:flat(s.items).length,dur:(s.end||Date.now())-s.start};
 }
 function getCtx(ctx){
@@ -742,7 +745,7 @@ function makeItem(exId,{useLast=true}={}){
   const e=exById(exId);const lp=useLast?lastPerf(exId):null;let sets;
   if(lp)sets=lp.item.sets.filter(x=>x.done).map(x=>newSet(e.type,x));
   else sets=Array.from({length:e.type==='c'?1:3},()=>newSet(e.type));
-  return {id:uid(),exId,note:'',rest:lp?.item.rest??null,sets};
+  const it={id:uid(),exId,note:'',rest:lp?.item.rest??null,sets};if(e.type==='s'&&(lp?lp.item.uni:e.uni))it.uni=true;return it;
 }
 function makeHiit(h){return {id:uid(),kind:'hiit',note:'',rest:null,sets:[],h:{...HDEF,...h},res:null}}
 function copyItem(it,{fromTpl}={}){
@@ -977,7 +980,7 @@ function itemsHTML(items,opt){
 function setsSummary(it,e){
   const S2=it.sets.filter(x=>!x.warm);if(!S2.length)return 'Aucune série';
   const f=S2.map(x=>fmtSet(e.type,x));const same=f.every(v=>v===f[0]);
-  return same?`${S2.length} × ${f[0]}`:f.slice(0,4).join(', ')+(f.length>4?'…':'');
+  return (same?`${S2.length} × ${f[0]}`:f.slice(0,4).join(', ')+(f.length>4?'…':''))+(it.uni?L(' · par côté',' · per side'):'');
 }
 function cardHTML(it,opt){
   const e=exById(it.exId);const F=FIELDS[e.type];const g=F.length===3?'g3':'g2';
@@ -987,7 +990,7 @@ function cardHTML(it,opt){
   const rows=op?it.sets.map(x=>{const label=x.warm?'É':String(++n);return setHTML(x,e,g,opt,label)}).join(''):'';
   return `<div class="sww cardw" data-item="${it.id}"><button class="swd" data-act="delitem">${IC.trash}Supprimer</button><section class="card ex swb" data-item="${it.id}">
    <div class="ex-head">
-     <button class="fold ${op?'op':''}" data-act="fold">${IC.chev.replace('ico chev','ico chv')}<span style="min-width:0"><span class="ex-name">${esc(e.name)}</span><span class="ex-meta">${esc(e.muscle)} · ${esc(e.equip)}</span></span></button>
+     <button class="fold ${op?'op':''}" data-act="fold">${IC.chev.replace('ico chev','ico chv')}<span style="min-width:0"><span class="ex-name">${esc(e.name)}</span><span class="ex-meta">${it.uni?`<b class="unib">${L('UNILATÉRAL','UNILATERAL')}</b> `:''}${esc(e.muscle)} · ${esc(e.equip)}</span></span></button>
      ${opt.tpl?'':`<span class="ex-count ${done&&done===it.sets.length?'full':''}">${done}/${it.sets.length}</span>`}
      <button class="icon ${it.note?'on':''}" data-act="itemnote" aria-label="Note">${IC.note}</button>
      <button class="icon" data-act="itemmenu" aria-label="Options">${IC.more}</button>
@@ -995,11 +998,12 @@ function cardHTML(it,opt){
    </div>
    ${op?`<div class="ex-body"><div class="ex-info">
      ${e.type!=='c'?`<button class="chip sm" data-act="itemrest">${IC.timer} ${fmtDur(it.rest??S.settings.rest)}</button>`:''}
+     ${e.type==='s'?`<button class="chip sm uni ${it.uni?'on':''}" data-act="uni">⇄ ${it.uni?L('Unilatéral · reps par côté','Unilateral · reps per side'):L('Unilatéral ?','Unilateral?')}</button>`:''}
      ${lp?`<span class="last">Dernière fois : ${lp.item.sets.filter(x=>x.done).map(x=>fmtSet(e.type,x)).join(', ')}</span>`:(opt.tpl?'':'<span class="last">Première fois 🎉</span>')}
    </div>
    ${e.note?`<button class="pin" data-act="exnote">${IC.pin}<span>${esc(e.note)}</span></button>`:''}
    ${it.note?`<button class="inote" data-act="itemnote">${IC.note}<span>${esc(it.note)}</span></button>`:''}
-   <div class="sets-head ${g}"><span>Série</span>${F.map(f=>`<span>${f.label}</span>`).join('')}<span>${opt.tpl?'':'✓'}</span></div>
+   <div class="sets-head ${g}"><span>Série</span>${F.map(f=>`<span>${f.k==='r'&&it.uni?L('reps / côté','reps / side'):f.label}</span>`).join('')}<span>${opt.tpl?'':'✓'}</span></div>
    ${rows}
    <button class="add-set" data-act="addset">${IC.plus} Ajouter une série</button></div>`
    :`<button class="ex-sum" data-act="fold">${opt.tpl?'':`<span class="bar"><i style="width:${it.sets.length?done/it.sets.length*100:0}%"></i></span>`}<span>${setsSummary(it,e)}</span>${it.note||e.note?`<span style="color:var(--warm)">✎</span>`:''}</button>`}
@@ -1008,9 +1012,9 @@ function cardHTML(it,opt){
 function setHTML(x,e,g,opt,label){
   const F=FIELDS[e.type];
   const cells=F.map(f=>{
-    if(f.wheel){const v=x[f.k];const has=v!==''&&v!=null;const txt=has?(f.time?fmtDur(v):f.unit==='m'&&v>=10000?fmtNum(Math.round(v/100)/10)+'<small>km</small>':fmtNum(v)):(opt.ph?`<small>${f.label}</small>`:'–');
+    if(f.wheel){const v=x[f.k];const has=v!==''&&v!=null;const txt=has?(f.time?fmtDur(v):f.unit==='m'&&v>=10000?fmtNum(Math.round(v/100)/10)+'<small>km</small>':fmtNum(v)):(opt.ph?`<small>${f.k==='r'&&opt.uni?L('reps/côté','reps/side'):f.label}</small>`:'–');
       return `<button class="wbtn ${has?'':'wempty'}" data-act="wheel" data-k="${f.k}">${txt}${has&&f.unit&&!(f.unit==='m'&&v>=10000)?`<small>${f.unit}</small>`:''}</button>`}
-    const inp=`<input class="num" data-k="${f.k}" inputmode="decimal" enterkeyhint="done" value="${fmtNum(x[f.k])}" placeholder="${opt.ph?f.label:'–'}" aria-label="${f.label}">`;
+    const inp=`<input class="num" data-k="${f.k}" inputmode="decimal" enterkeyhint="done" value="${fmtNum(x[f.k])}" placeholder="${opt.ph?(f.k==='r'&&opt.uni?L('reps/côté','reps/side'):f.label):'–'}" aria-label="${f.label}">`;
     if(!f.step)return `<div class="cell">${inp}</div>`;
     return `<div class="stepper"><button data-act="dec" data-k="${f.k}" tabindex="-1" aria-label="moins">−</button>${inp}<button data-act="inc" data-k="${f.k}" tabindex="-1" aria-label="plus">+</button></div>`;
   }).join('');
@@ -1030,7 +1034,7 @@ function groupCardHTML(g,opt){
   for(let r=0;r<n;r++){
     const cells=ch.filter(c=>c.sets[r]);const dn=cells.filter(c=>c.sets[r].done).length;
     rounds+=`<div class="ground ${dn&&dn===cells.length?'gdone':''}"><div class="grh"><span class="grow">Tour ${r+1}</span>${opt.tpl?'':`<span>${dn}/${cells.length}</span>`}<button data-act="delround" data-r="${r}" aria-label="Supprimer le tour">${IC.x}</button></div>`
-      +ch.map((c,i)=>c.sets[r]?`<div data-item="${c.id}">${setHTML(c.sets[r],exById(c.exId),FIELDS[exById(c.exId).type].length===3?'g3':'g2',{...opt,ph:true},LET[i])}</div>`:'').join('')+`</div>`;
+      +ch.map((c,i)=>c.sets[r]?`<div data-item="${c.id}">${setHTML(c.sets[r],exById(c.exId),FIELDS[exById(c.exId).type].length===3?'g3':'g2',{...opt,ph:true,uni:c.uni},LET[i])}</div>`:'').join('')+`</div>`;
   }
   const op=ui.open.has(g.id);const tot=ch.reduce((a,c)=>a+c.sets.length,0),dn=ch.reduce((a,c)=>a+c.sets.filter(x=>x.done).length,0);
   if(!op)rounds='';
@@ -1041,8 +1045,9 @@ function groupCardHTML(g,opt){
      <button class="icon" data-act="itemmenu" aria-label="Options">${IC.more}</button>
      <button class="icon grip" data-grip aria-label="Déplacer">${IC.grip}</button>
    </div>
-   <div class="glegend">${ch.map((c,i)=>{const e=exById(c.exId);return `<button class="gleg" data-act="exopen" data-item="${c.id}"><b>${LET[i]}</b>${esc(e.name)}${e.note?' 📌':''}</button>`}).join('')}<button class="gleg add" data-act="gadd">${IC.plus}</button></div>
+   <div class="glegend">${ch.map((c,i)=>{const e=exById(c.exId);return `<button class="gleg" data-act="exopen" data-item="${c.id}"><b>${LET[i]}</b>${esc(e.name)}${c.uni?' <span class="unib">⇄</span>':''}${e.note?' 📌':''}</button>`}).join('')}<button class="gleg add" data-act="gadd">${IC.plus}</button></div>
    ${op?`<div class="ex-body"><div class="ex-info"><button class="chip sm" data-act="gtrans">↪ Entre exos ${g.trans?fmtDur(g.trans):'aucun repos'}</button><button class="chip sm" data-act="grest">${IC.timer} Entre tours ${fmtDur(g.rest??S.settings.rest)}</button></div>
+   ${ch.some(c=>exById(c.exId).type==='s')?`<div class="ex-info guni"><span class="small muted">${L('Unilatéral :','Unilateral:')}</span>${ch.map((c,i)=>exById(c.exId).type==='s'?`<button class="chip sm uni ${c.uni?'on':''}" data-act="uni" data-item="${c.id}">⇄ ${LET[i]}</button>`:'').join('')}</div>`:''}
    ${g.note?`<button class="inote" data-act="itemnote">${IC.note}<span>${esc(g.note)}</span></button>`:''}
    ${rounds}
    <button class="add-set" data-act="addround">${IC.plus} Ajouter un tour</button></div>`:''}
@@ -1227,7 +1232,7 @@ function exSeries(id){
   const e=exById(id);
   return exHistory(id).slice(0,30).reverse().map(({s,it})=>{const d=it.sets.filter(x=>x.done&&!x.warm);
     const o={x:dfmt(s.start,{day:'numeric',month:'short'}).replace('.',''),t:dfmt(s.start,{weekday:'short',day:'numeric',month:'short'})};
-    if(e.type==='s'){o.w=Math.max(0,...d.map(x=>+x.w||0));o.rm=Math.max(0,...d.map(e1));o.vol=d.reduce((a,x)=>a+(+x.w||0)*(+x.r||0),0);o.reps=d.reduce((a,x)=>a+(+x.r||0),0)}
+    if(e.type==='s'){o.w=Math.max(0,...d.map(x=>+x.w||0));o.rm=Math.max(0,...d.map(e1));o.vol=d.reduce((a,x)=>a+(+x.w||0)*(+x.r||0),0)*(it.uni?2:1);o.reps=d.reduce((a,x)=>a+(+x.r||0),0)}
     else if(e.type==='t')o.d=Math.max(0,...d.map(x=>+x.d||0));
     else{o.cm=d.reduce((a,x)=>a+(+x.cm||0),0);const pc=d.filter(x=>+x.cm>0&&+x.cs>0).map(x=>x.cs/x.cm*500);o.pace=pc.length?Math.min(...pc):null}
     return o});
@@ -1958,7 +1963,7 @@ function wheelSheet(c,key='w'){
     if(nx&&nx.checked)it.sets.slice(pos+1).forEach(q=>{if(!q.done){q.w=s.w;q[f2.k]=s[f2.k]}});
     save();render()}});
   const W={w:wheel(sh.el.querySelector('#w1'),{label:'Poids',unit:'kg',min:0,max:400,step:st,value:s.w,onChange:v=>{s.w=v}}),
-    r:wheel(sh.el.querySelector('#w2'),{label:sec?'Durée':'Reps',unit:sec?'s':'×',min:0,max:sec?600:100,step:sec?5:1,value:s[f2.k]===''?(sec?30:10):s[f2.k],onChange:v=>{s[f2.k]=v}})};
+    r:wheel(sh.el.querySelector('#w2'),{label:sec?'Durée':it.uni?L('Reps / côté','Reps / side'):'Reps',unit:sec?'s':'×',min:0,max:sec?600:100,step:sec?5:1,value:s[f2.k]===''?(sec?30:10):s[f2.k],onChange:v=>{s[f2.k]=v}})};
   const Q={w:[-5,-2.5,2.5,5,0],r:sec?[-15,-5,5,15]:[-2,-1,1,2]};
   const paintQ=()=>{sh.el.querySelector('#w1').classList.toggle('focus',focus==='w');sh.el.querySelector('#w2').classList.toggle('focus',focus==='r');
     sh.el.querySelector('#wq').innerHTML=Q[focus].map(q=>`<button data-q="${q}" ${q===0?'style="color:var(--mut)"':''}>${q===0?'0':(q>0?'+':'−')+fmtNum(Math.abs(q))}</button>`).join('')};
@@ -2291,6 +2296,8 @@ const A={
   sessnote:c=>{const x=ctxOf(c);noteSheet('Note de séance',x.obj.note,v=>{x.obj.note=v;save();render()},{chips:false})},
   itemnote:c=>{const it=itemOf(c);noteSheet('Note — '+esc(isG(it)?'groupe':itemName(it)),it.note,v=>{it.note=v;save();render()},{chips:!isH(it)})},
   exnote:c=>{const it=itemOf(c);const e=exById(it.exId);noteSheet('📌 Note permanente — '+esc(e.name),e.note,v=>{e.note=v;save();render()})},
+  uni:c=>{const it=itemOf(c);if(!it)return;it.uni=!it.uni;if(!it.uni)delete it.uni;const e=S.exercises.find(x=>x.id===it.exId);if(e){e.uni=!!it.uni;if(!e.uni)delete e.uni}hap();save();render();
+    toast(it.uni?L('Unilatéral : saisis les reps d’un seul côté, le tonnage est doublé','Unilateral: enter reps for one side, volume is doubled'):L('Exercice bilatéral','Bilateral exercise'))},
   itemrest:c=>{const it=itemOf(c);restSheet(it.rest,v=>{it.rest=v;save();render()},{allowDefault:true,title:'Repos — '+esc(exById(it.exId).name)})},
   itemmenu:c=>itemMenu(c),
   addset:c=>{const it=itemOf(c);const e=exById(it.exId);const last=it.sets[it.sets.length-1];const ns=newSet(e.type,last?{...last,warm:false}:null);it.sets.push(ns);justAdded=ns.id;save();hap();render()},
@@ -2642,7 +2649,7 @@ function settingsSheet(){
     <label class="switch"><input type="checkbox" id="kw" ${st.keepAwake?'checked':''}><span>Garder l’écran allumé pendant la séance</span></label>
     <label class="switch" style="border-top:1px solid var(--line)"><input type="checkbox" id="vo" ${st.voice?'checked':''}><span>Annonces vocales du timer HIIT</span></label>
    </div>
-   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v11 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
+   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v13 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
   </div>`);
   const q=s=>sh.el.querySelector(s);
   const err=m=>{const e=q('#ferr');if(e){e.textContent=m;e.style.display='block'}else toast(m)};
