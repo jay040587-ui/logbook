@@ -2250,7 +2250,7 @@ function sessCopy(it,tpl){
   if(isG(it))return {id:uid(),kind:'group',note:'',rest:it.rest,trans:it.trans,sets:[],children:it.children.map(c=>sessCopy(c,tpl))};
   const e=exById(it.exId);const lp=tpl?lastPerf(it.exId):null;const lastSets=lp?lp.item.sets.filter(x=>x.done&&!x.warm):[];
   let wi=0;
-  return {id:uid(),exId:it.exId,note:'',rest:it.rest??null,sets:it.sets.map(x=>{const base={...x,note:''};
+  return {id:uid(),exId:it.exId,note:'',rest:it.rest??null,...((it.uni||(it.uni===undefined&&e.uni&&e.type==='s'))?{uni:true}:{}),sets:it.sets.map(x=>{const base={...x,note:''};
     if(!x.warm&&lastSets.length){const l=lastSets[Math.min(wi,lastSets.length-1)];wi++;
       FIELDS[e.type].forEach(f=>{if(e.type==='s'&&f.k==='r'&&base.r!==''&&base.r!=null)return;if(e.type==='c'&&f.k==='cm'&&base.cm)return;base[f.k]=l[f.k]})}
     return newSet(e.type,base)})};
@@ -2649,7 +2649,7 @@ function settingsSheet(){
     <label class="switch"><input type="checkbox" id="kw" ${st.keepAwake?'checked':''}><span>Garder l’écran allumé pendant la séance</span></label>
     <label class="switch" style="border-top:1px solid var(--line)"><input type="checkbox" id="vo" ${st.voice?'checked':''}><span>Annonces vocales du timer HIIT</span></label>
    </div>
-   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v13 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
+   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v14 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
   </div>`);
   const q=s=>sh.el.querySelector(s);
   const err=m=>{const e=q('#ferr');if(e){e.textContent=m;e.style.display='block'}else toast(m)};
