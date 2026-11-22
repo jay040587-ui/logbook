@@ -727,8 +727,12 @@ function fmtSet(type,x){
   return [x.cm?`<b>${fmtDist(x.cm)}</b>`:'',x.cs?`<b>${fmtDur(x.cs)}</b>`:'',x.lv?`niv. ${fmtNum(x.lv)}`:''].filter(Boolean).join(' · ')||'—';
 }
 function sessions(){return S.sessions.filter(s=>s.end).sort((a,b)=>b.start-a.start)}
-function lastPerf(exId,excludeId){
-  for(const s of sessions()){if(s.id===excludeId)continue;const it=flat(s.items).find(i=>!isH(i)&&i.exId===exId&&i.sets.some(x=>x.done));if(it)return {s,item:it}}
+function lastPerf(exId,excludeId,tplId){
+  if(tplId)return lastPerf1(exId,excludeId,tplId);
+  return lastPerf1(exId,excludeId);
+}
+function lastPerf1(exId,excludeId,tplId){
+  for(const s of sessions()){if(s.id===excludeId||(tplId&&s.tplId!==tplId))continue;const it=flat(s.items).find(i=>!isH(i)&&i.exId===exId&&i.sets.some(x=>x.done));if(it)return {s,item:it}}
   return null;
 }
 function sessStats(s){
@@ -984,7 +988,7 @@ function setsSummary(it,e){
 }
 function cardHTML(it,opt){
   const e=exById(it.exId);const F=FIELDS[e.type];const g=F.length===3?'g3':'g2';
-  const lp=opt.tpl?null:lastPerf(it.exId,opt.sid);const op=ui.open.has(it.id);
+  const lp=opt.tpl?null:lastPerf(it.exId,opt.sid,S.sessions.find(x=>x.id===opt.sid)?.tplId);const op=ui.open.has(it.id);
   const done=it.sets.filter(x=>x.done).length;
   let n=0;
   const rows=op?it.sets.map(x=>{const label=x.warm?'É':String(++n);return setHTML(x,e,g,opt,label)}).join(''):'';
@@ -2248,7 +2252,7 @@ function startSession(tpl,from,extra){
 function sessCopy(it,tpl){
   if(isH(it))return copyItem(it);
   if(isG(it))return {id:uid(),kind:'group',note:'',rest:it.rest,trans:it.trans,sets:[],children:it.children.map(c=>sessCopy(c,tpl))};
-  const e=exById(it.exId);const lp=tpl?lastPerf(it.exId):null;const lastSets=lp?lp.item.sets.filter(x=>x.done&&!x.warm):[];
+  const e=exById(it.exId);const lp=tpl?lastPerf(it.exId,null,tpl.id):null;const lastSets=lp?lp.item.sets.filter(x=>x.done&&!x.warm):[];
   let wi=0;
   return {id:uid(),exId:it.exId,note:'',rest:it.rest??null,...((it.uni||(it.uni===undefined&&e.uni&&e.type==='s'))?{uni:true}:{}),sets:it.sets.map(x=>{const base={...x,note:''};
     if(!x.warm&&lastSets.length){const l=lastSets[Math.min(wi,lastSets.length-1)];wi++;
@@ -2649,7 +2653,7 @@ function settingsSheet(){
     <label class="switch"><input type="checkbox" id="kw" ${st.keepAwake?'checked':''}><span>Garder l’écran allumé pendant la séance</span></label>
     <label class="switch" style="border-top:1px solid var(--line)"><input type="checkbox" id="vo" ${st.voice?'checked':''}><span>Annonces vocales du timer HIIT</span></label>
    </div>
-   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v14 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
+   <div class="small muted" style="margin:22px 4px 0;text-align:center">Forge v16 · ${S.exercises.filter(e=>!e.archived).length} exercices · ${sessions().length} séances</div>
   </div>`);
   const q=s=>sh.el.querySelector(s);
   const err=m=>{const e=q('#ferr');if(e){e.textContent=m;e.style.display='block'}else toast(m)};
